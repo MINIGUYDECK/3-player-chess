@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-Player Royal Tri-Chess (3D Wood Edition)</title>
+<style>
+  :root {
+    --bg: #140e0a;
+    --panel: #231811;
+    --border: #4a3222;
+    --text: #f5ebe0;
+    --muted: #cbb8a6;
+    --gold: #d4af37;
+    --accent: #b45309;
+  }
+  * { box-sizing: border-box; font-family: 'Georgia', 'Times New Roman', serif; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% 30%, #2a1b12 0%, #110b08 100%);
+    color: var(--text);
+    display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden;
+  }
+  header {
+    background: linear-gradient(180deg, #2d1e15 0%, #1d130d 100%);
+    border-bottom: 2px solid #5c3d28;
+    padding: 12px 22px; display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: center; justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.65);
+  }
+  .title {
+    font-weight: 700; font-size: 1.25rem; letter-spacing: 0.8px;
+    display: flex; align-items: center; gap: 10px; color: #f3d59b;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  }
+  .badge {
+    font-family: system-ui, sans-serif; font-size: 0.72rem; padding: 3px 9px;
+    border-radius: 99px; background: #3b2618; border: 1px solid #6b472e; color: #e6ccb2;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #3c271a 0%, #2a1b12 100%);
+    color: var(--text); border: 1px solid #6b472e;
+    padding: 7px 12px; border-radius: 6px; font-size: 0.84rem; cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+  }
+  button:hover { background: linear-gradient(180deg, #4f3423 0%, #362216 100%); border-color: #9c6b43; }
+  button.primary {
+    background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+    color: #fffbeb; font-weight: 700; border: 1px solid #f59e0b;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  main {
+    flex: 1; display: grid; grid-template-columns: 1fr 330px; gap: 18px;
+    padding: 18px; max-width: 1360px; width: 100%; margin: 0 auto;
+  }
+  @media (max-width: 940px) { main { grid-template-columns: 1fr; } }
+
+  /* 3D Tabletop Wood Board Container */
+  .board-wrap {
+    background: radial-gradient(circle at center, #332116 0%, #180f0a 100%);
+    border: 3px solid #5c3d28;
+    border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px; position: relative; min-height: 600px;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.85), 0 18px 40px rgba(0,0,0,0.75);
+    perspective: 1100px;
+  }
+  .table-stage {
+    width: 100%; max-width: 680px;
+    transform: rotateX(22deg);
+    transform-style: preserve-3d;
+    transition: transform 0.35s ease;
+    filter: drop-shadow(0 28px 24px rgba(0,0,0,0.85));
+  }
+  .table-stage.flat-view { transform: rotateX(0deg); }
+  svg#board {
+    width: 100%; height: auto; user-select: none; touch-action: manipulation; overflow: visible;
+  }
+
+  /* Wood Hex Tiles */
+  .hex { stroke: #2b180c; stroke-width: 1.6; cursor: pointer; transition: filter 0.12s; }
+  .hex:hover { filter: brightness(1.16); }
+  .hex.light { fill: url(#woodLight); }
+  .hex.mid   { fill: url(#woodMid); }
+  .hex.dark  { fill: url(#woodDark); }
+  .hex.selected { fill: url(#woodSelected) !important; stroke: #fef08a; stroke-width: 2.5; }
+  .hex.valid    { fill: url(#woodValid) !important; stroke: #86efac; stroke-width: 2; }
+  .hex.capture  { fill: url(#woodCapture) !important; stroke: #fda4af; stroke-width: 2.2; }
+
+  .piece-group {
+    pointer-events: none;
+    transition: transform 0.18s ease;
+  }
+
+  .sidebar { display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: linear-gradient(180deg, #281b13 0%, #1c120c 100%);
+    border: 1px solid #543724;
+    border-radius: 12px; padding: 14px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .card h3 {
+    margin: 0 0 10px 0; font-size: 0.88rem; color: #d4a373;
+    text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #3f291b; padding-bottom: 6px;
+  }
+  .turn-pill {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-radius: 8px; background: #140c08; border: 1px solid #4a3222; font-weight: 700; font-size: 1.02rem;
+  }
+  .dot { width: 15px; height: 15px; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px rgba(255,255,255,0.35); }
+  .link-box { display: flex; gap: 6px; margin-top: 6px; }
+  .link-box input { flex: 1; font-size: 0.76rem; color: var(--muted); background: #120b07; }
+  .log {
+    max-height: 190px; overflow-y: auto; font-size: 0.8rem; color: var(--muted);
+    font-family: system-ui, sans-serif;
+    display: flex; flex-direction: column; gap: 5px; background: #120b07;
+    border: 1px solid #3a2618; padding: 9px; border-radius: 6px;
+  }
+  .view-toggle {
+    position: absolute; top: 12px; right: 14px; z-index: 10;
+    font-size: 0.78rem; padding: 5px 10px; opacity: 0.9;
+  }
+
+  /* Secret Panel (triggered by pressing 3 then 7) */
+  #secretPanel {
+    display: none; position: fixed; bottom: 18px; right: 18px; width: 325px;
+    background: linear-gradient(180deg, #1b1326 0%, #100b17 100%);
+    border: 2px solid #9333ea; border-radius: 12px;
+    padding: 14px; z-index: 9999; box-shadow: 0 20px 45px rgba(0,0,0,0.85);
+    font-family: system-ui, sans-serif;
+  }
+  #secretPanel.open { display: block; }
+  #secretPanel h4 {
+    margin: 0 0 10px 0; color: #d8b4fe; display: flex; justify-content: space-between; align-items: center;
+    font-family: system-ui, sans-serif;
+  }
+  .secret-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .secret-row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+  .toggle-btn.active { background: #7e22ce; color: white; border-color: #c084fc; }
+
+  /* Remote Cursors */
+  .remote-cursor {
+    position: fixed; pointer-events: none; z-index: 9998;
+    transform: translate(-2px, -2px); transition: left 0.05s linear, top 0.05s linear;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .cursor-tag {
+    font-family: system-ui, sans-serif;
+    font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    color: #fff; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">
+    <span>&#9812; Royal Tri-Chess 3D</span>
+    <span class="badge" id="roomBadge">Room: Local</span>
+  </div>
+  <div class="controls">
+    <select id="seatSelect" title="Choose your seat">
+      <option value="ALL">Local Pass & Play (All Seats)</option>
+      <option value="0">Seat 1: Ivory Boxwood</option>
+      <option value="1">Seat 2: Crimson Rosewood</option>
+      <option value="2">Seat 3: Ebony Walnut</option>
+    </select>
+    <button onclick="newRoom()">New Room Link</button>
+    <button onclick="copyInviteLink()">Copy Invite Link</button>
+    <button class="primary" onclick="resetGame()">Reset Board</button>
+  </div>
+</header>
+
+<main>
+  <div class="board-wrap" id="boardWrap">
+    <button class="view-toggle" onclick="togglePerspective()" id="btnView">3D Tilt: ON</button>
+    <div class="table-stage" id="tableStage">
+      <svg id="board" viewBox="-370 -350 740 700">
+        <defs>
+          <!-- Realistic Wood Grain Textures via SVG Turbulence + Gradients -->
+          <filter id="grainLight" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.03 0.25" numOctaves="3" seed="2" result="noise"/>
+            <feColorMatrix type="matrix" values="0.25 0 0 0 0.78  0 0.2 0 0 0.62  0 0 0.12 0 0.42  0 0 0 1 0"/>
+          </filter>
+          <filter id="grainMid" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.03 0.25" numOctaves="3" seed="7" result="noise"/>
+            <feColorMatrix type="matrix" values="0.22 0 0 0 0.56  0 0.15 0 0 0.36  0 0 0.08 0 0.20  0 0 0 1 0"/>
+          </filter>
+          <filter id="grainDark" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.03 0.28" numOctaves="3" seed="14" result="noise"/>
+            <feColorMatrix type="matrix" values="0.18 0 0 0 0.32  0 0.11 0 0 0.18  0 0 0.06 0 0.10  0 0 0 1 0"/>
+          </filter>
+
+          <pattern id="woodLight" width="120" height="120" patternUnits="userSpaceOnUse">
+            <rect width="120" height="120" fill="#dfc096"/>
+            <rect width="120" height="120" filter="url(#grainLight)" opacity="0.55"/>
+          </pattern>
+          <pattern id="woodMid" width="120" height="120" patternUnits="userSpaceOnUse">
+            <rect width="120" height="120" fill="#a86e3e"/>
+            <rect width="120" height="120" filter="url(#grainMid)" opacity="0.6"/>
+          </pattern>
+          <pattern id="woodDark" width="120" height="120" patternUnits="userSpaceOnUse">
+            <rect width="120" height="120" fill="#5e351c"/>
+            <rect width="120" height="120" filter="url(#grainDark)" opacity="0.65"/>
+          </pattern>
+          <pattern id="woodOuter" width="160" height="160" patternUnits="userSpaceOnUse">
+            <rect width="160" height="160" fill="#3a1f0e"/>
+            <rect width="160" height="160" filter="url(#grainDark)" opacity="0.8"/>
+          </pattern>
+
+          <!-- Highlight Tile Gradients -->
+          <radialGradient id="woodSelected" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="100%" stop-color="#ca8a04"/>
+          </radialGradient>
+          <radialGradient id="woodValid" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#86efac"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </radialGradient>
+          <radialGradient id="woodCapture" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="100%" stop-color="#be123c"/>
+          </radialGradient>
+
+          <!-- 3D Piece Material Shaders (Ivory Boxwood, Crimson Rosewood, Ebony Walnut) -->
+          <linearGradient id="mat0" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#fffdf7"/>
+            <stop offset="45%" stop-color="#ecd5b0"/>
+            <stop offset="85%" stop-color="#c49d68"/>
+            <stop offset="100%" stop-color="#9c7544"/>
+          </linearGradient>
+          <linearGradient id="mat1" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#f87171"/>
+            <stop offset="40%" stop-color="#b91c1c"/>
+            <stop offset="85%" stop-color="#690e0e"/>
+            <stop offset="100%" stop-color="#3b0707"/>
+          </linearGradient>
+          <linearGradient id="mat2" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#64748b"/>
+            <stop offset="40%" stop-color="#1e293b"/>
+            <stop offset="85%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#020617"/>
+          </linearGradient>
+
+          <!-- Drop shadow for 3D sculpted pieces -->
+          <filter id="pieceShadow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="3" dy="7" stdDeviation="3.2" flood-color="#000000" flood-opacity="0.72"/>
+          </filter>
+        </defs>
+        <g id="boardFrame"></g>
+        <g id="hexLayer"></g>
+        <g id="pieceLayer"></g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <h3>Turn & Status</h3>
+      <div class="turn-pill" id="turnDisplay">
+        <span class="dot" id="turnDot" style="background: #f5e6c8;"></span>
+        <span id="turnText">Ivory Boxwood's Turn</span>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin:10px 0 0 0; font-family:system-ui,sans-serif;" id="statusHint">
+        Click any piece to highlight legal wooden hexes. Capture enemy Kings to claim victory.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Multiplayer Link Sync</h3>
+      <p style="font-size:0.78rem; color:var(--muted); margin:0 0 8px 0; font-family:system-ui,sans-serif;">
+        Share a seat link for real-time multi-tab play, or send the Live State Link after your move to sync with friends anywhere.
+      </p>
+      <div class="link-box">
+        <input type="text" id="shareUrl" readonly>
+        <button onclick="copyInviteLink()">Copy</button>
+      </div>
+      <div class="link-box" style="margin-top:8px;">
+        <button style="width:100%;" onclick="copyStateSyncLink()">Copy Live State Link (Send Move)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Move History</h3>
+      <div class="log" id="moveLog"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Secret Override Panel (Press 3 then 7) -->
+<div id="secretPanel">
+  <h4>
+    <span>&#9889; Override Console</span>
+    <button style="padding:2px 7px; font-size:0.75rem;" onclick="toggleSecretPanel(false)">X</button>
+  </h4>
+
+  <div class="secret-grid">
+    <button onclick="secretUndo()">&#8630; Undo Move</button>
+    <button id="btnAutoPilot" class="toggle-btn" onclick="toggleAutoPilot()">&#129302; Auto-Pilot: OFF</button>
+    <button id="btnFreeMove" class="toggle-btn" onclick="toggleMode('move')">&#9995; Move Anywhere</button>
+    <button id="btnDeleteMode" class="toggle-btn" onclick="toggleMode('delete')">&#128465; Delete Piece</button>
+  </div>
+
+  <div style="border-top:1px solid #2e1d42; padding-top:8px; margin-top:4px;">
+    <div style="font-size:0.75rem; color:#c4b5fd; margin-bottom:5px;">Spawn / Create Piece (Click Board):</div>
+    <div class="secret-row">
+      <select id="spawnOwner" style="flex:1;">
+        <option value="0">Ivory Boxwood</option>
+        <option value="1">Crimson Rosewood</option>
+        <option value="2">Ebony Walnut</option>
+      </select>
+      <select id="spawnType" style="flex:1;">
+        <option value="Q">Queen</option>
+        <option value="R">Rook</option>
+        <option value="B">Bishop</option>
+        <option value="N">Knight</option>
+        <option value="P">Pawn</option>
+        <option value="K">King</option>
+      </select>
+      <button id="btnSpawnMode" class="toggle-btn" onclick="toggleMode('spawn')">Spawn</button>
+    </div>
+  </div>
+
+  <div style="border-top:1px solid #2e1d42; padding-top:8px; margin-top:4px;">
+    <button id="btnBroadcastCursor" class="toggle-btn" style="width:100%;" onclick="toggleCursorBroadcast()">
+      &#128433; Show My Mouse on Other Screens: OFF
+    </button>
+  </div>
+</div>
+
+<script>
+// --- 3D ROYAL TRI-CHESS ENGINE ---
+const RADIUS = 4;
+const HEX_SIZE = 35;
+const PLAYERS = [
+  { id: 0, name: "Ivory Boxwood", dot: "#f3e3c3", stroke: "#4a3219", rim: "#fffbeb" },
+  { id: 1, name: "Crimson Rosewood", dot: "#dc2626", stroke: "#2b0505", rim: "#fca5a5" },
+  { id: 2, name: "Ebony Walnut", dot: "#334155", stroke: "#020617", rim: "#94a3b8" }
+];
+const PIECE_VALUES = { K: 1000, Q: 90, R: 50, B: 32, N: 30, P: 10 };
+
+const ORTHO_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const DIAG_DIRS  = [[2, -1], [1, -2], [-1, -1], [-2, 1], [-1, 2], [1, 1]];
+const KNIGHT_DIRS = [
+  [2, 1], [1, 2], [-1, 3], [-2, 3], [-3, 2], [-3, 1],
+  [-2, -1], [-1, -2], [1, -3], [2, -3], [3, -2], [3, -1]
+];
+
+let board = {};
+let turn = 0;
+let history = [];
+let logs = [];
+let selectedCell = null;
+let validMoves = [];
+let roomId = "local";
+let mySeat = "ALL";
+let channel = null;
+
+// Secret state
+let lastKey = "";
+let lastKeyTime = 0;
+let autoPilot = false;
+let secretMode = null;
+let broadcastCursor = false;
+
+function key(q, r) { return `${q},${r}`; }
+function parseKey(k) { return k.split(",").map(Number); }
+
+function isValidHex(q, r) {
+  const s = -q - r;
+  return Math.max(Math.abs(q), Math.abs(r), Math.abs(s)) <= RADIUS;
+}
+
+function getAllHexes() {
+  const hexes = [];
+  for (let q = -RADIUS; q <= RADIUS; q++) {
+    for (let r = -RADIUS; r <= RADIUS; r++) {
+      if (isValidHex(q, r)) hexes.push([q, r]);
+    }
+  }
+  return hexes;
+}
+
+function initBoard() {
+  board = {};
+  turn = 0;
+  history = [];
+  logs = ["Royal match begun."];
+  selectedCell = null;
+  validMoves = [];
+
+  // Player 0 (Ivory Boxwood - Bottom)
+  [[-4, 4, "R"], [-3, 4, "N"], [-2, 4, "B"], [-1, 4, "Q"], [0, 4, "K"]]
+    .forEach(([q, r, t]) => board[key(q, r)] = { owner: 0, type: t });
+  for (let q = -4; q <= 1; q++) {
+    if (isValidHex(q, 3)) board[key(q, 3)] = { owner: 0, type: "P" };
+  }
+
+  // Player 1 (Crimson Rosewood - Top Left)
+  board[key(-4, 0)] = { owner: 1, type: "K" };
+  board[key(-3, -1)] = { owner: 1, type: "Q" };
+  board[key(-2, -2)] = { owner: 1, type: "B" };
+  board[key(-1, -3)] = { owner: 1, type: "N" };
+  board[key(0, -4)] = { owner: 1, type: "R" };
+  for (let i = 0; i <= 4; i++) {
+    const q = -3 + i, r = -i;
+    if (isValidHex(q, r) && !board[key(q, r)]) board[key(q, r)] = { owner: 1, type: "P" };
+  }
+
+  // Player 2 (Ebony Walnut - Top Right)
+  board[key(4, 0)] = { owner: 2, type: "K" };
+  board[key(4, -1)] = { owner: 2, type: "Q" };
+  board[key(4, -2)] = { owner: 2, type: "B" };
+  board[key(4, -3)] = { owner: 2, type: "N" };
+  board[key(4, -4)] = { owner: 2, type: "R" };
+  for (let r = -4; r <= 0; r++) {
+    const q = 3;
+    if (isValidHex(q, r) && !board[key(q, r)]) board[key(q, r)] = { owner: 2, type: "P" };
+  }
+}
+
+// --- MOVE GENERATION ---
+function getLegalMovesForCell(q, r, currentBoard = board) {
+  const piece = currentBoard[key(q, r)];
+  if (!piece) return [];
+  const moves = [];
+  const { owner, type } = piece;
+
+  const addSlide = (dirs, maxSteps = 10) => {
+    for (const [dq, dr] of dirs) {
+      for (let step = 1; step <= maxSteps; step++) {
+        const nq = q + dq * step;
+        const nr = r + dr * step;
+        if (!isValidHex(nq, nr)) break;
+        const target = currentBoard[key(nq, nr)];
+        if (!target) moves.push([nq, nr]);
+        else {
+          if (target.owner !== owner) moves.push([nq, nr]);
+          break;
+        }
+      }
+    }
+  };
+
+  if (type === "R") addSlide(ORTHO_DIRS);
+  else if (type === "B") addSlide(DIAG_DIRS);
+  else if (type === "Q") { addSlide(ORTHO_DIRS); addSlide(DIAG_DIRS); }
+  else if (type === "K") { addSlide(ORTHO_DIRS, 1); addSlide(DIAG_DIRS, 1); }
+  else if (type === "N") {
+    for (const [dq, dr] of KNIGHT_DIRS) {
+      const nq = q + dq, nr = r + dr;
+      if (!isValidHex(nq, nr)) continue;
+      const target = currentBoard[key(nq, nr)];
+      if (!target || target.owner !== owner) moves.push([nq, nr]);
+    }
+  } else if (type === "P") {
+    const fwdDirs = owner === 0 ? [[0, -1], [1, -1]]
+                  : owner === 1 ? [[1, 0], [1, -1]]
+                  : [[-1, 0], [-1, 1]];
+    for (const [dq, dr] of fwdDirs) {
+      const nq = q + dq, nr = r + dr;
+      if (isValidHex(nq, nr) && !currentBoard[key(nq, nr)]) moves.push([nq, nr]);
+    }
+    const capDirs = owner === 0 ? [[-1, 0], [1, -2], [2, -1]]
+                  : owner === 1 ? [[0, 1], [2, -1], [1, 1]]
+                  : [[0, -1], [-2, 1], [-1, -1]];
+    for (const [dq, dr] of capDirs) {
+      const nq = q + dq, nr = r + dr;
+      if (isValidHex(nq, nr)) {
+        const target = currentBoard[key(nq, nr)];
+        if (target && target.owner !== owner) moves.push([nq, nr]);
+      }
+    }
+  }
+  return moves;
+}
+
+function pushHistory() {
+  history.push({
+    board: JSON.parse(JSON.stringify(board)),
+    turn,
+    logs: [...logs]
+  });
+  if (history.length > 50) history.shift();
+}
+
+function advanceTurn() {
+  for (let i = 1; i <= 3; i++) {
+    const next = (turn + i) % 3;
+    const hasKing = Object.values(board).some(p => p.owner === next && p.type === "K");
+    if (hasKing) { turn = next; return; }
+  }
+}
+
+function executeMove(fromQ, fromR, toQ, toR, isOverride = false) {
+  pushHistory();
+  const piece = board[key(fromQ, fromR)];
+  const captured = board[key(toQ, toR)];
+  delete board[key(fromQ, fromR)];
+
+  let finalType = piece.type;
+  if (piece.type === "P" && !isOverride) {
+    if ((piece.owner === 0 && toR === -4) ||
+        (piece.owner === 1 && toQ === 4) ||
+        (piece.owner === 2 && toQ === -4)) {
+      finalType = "Q";
+    }
+  }
+
+  board[key(toQ, toR)] = { owner: piece.owner, type: finalType };
+  const capTxt = captured ? ` captures ${PLAYERS[captured.owner].name} ${captured.type}` : "";
+  logs.unshift(`${PLAYERS[piece.owner].name} ${piece.type} (${fromQ},${fromR}) → (${toQ},${toR})${capTxt}`);
+
+  if (!isOverride) advanceTurn();
+  selectedCell = null;
+  validMoves = [];
+  syncStateBroadcast();
+  render();
+  checkAutoPilot();
+}
+
+// --- AUTO-PILOT BEST MOVE ENGINE ---
+function evaluateBoard(b, player) {
+  let score = 0;
+  for (const [k, p] of Object.entries(b)) {
+    const [q, r] = parseKey(k);
+    const centerBonus = (RADIUS - Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r))) * 1.5;
+    const val = PIECE_VALUES[p.type] + centerBonus;
+    if (p.owner === player) score += val;
+    else score -= val * 0.6;
+  }
+  return score;
+}
+
+function getBestMove(player) {
+  let bestScore = -Infinity;
+  let bestMove = null;
+  for (const [k, p] of Object.entries(board)) {
+    if (p.owner !== player) continue;
+    const [q, r] = parseKey(k);
+    const moves = getLegalMovesForCell(q, r, board);
+    for (const [tq, tr] of moves) {
+      const sim = JSON.parse(JSON.stringify(board));
+      delete sim[k];
+      sim[key(tq, tr)] = { ...p };
+      const sc = evaluateBoard(sim, player) + Math.random() * 0.5;
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestMove = { fromQ: q, fromR: r, toQ: tq, toR: tr };
+      }
+    }
+  }
+  return bestMove;
+}
+
+function checkAutoPilot() {
+  if (!autoPilot) return;
+  if (mySeat !== "ALL" && Number(mySeat) !== turn) return;
+  setTimeout(() => {
+    if (!autoPilot) return;
+    const best = getBestMove(turn);
+    if (best) executeMove(best.fromQ, best.fromR, best.toQ, best.toR, false);
+  }, 350);
+}
+
+// --- BOARD INTERACTION ---
+function onHexClick(q, r) {
+  const k = key(q, r);
+  const clickedPiece = board[k];
+
+  if (secretMode === "delete") {
+    if (clickedPiece) {
+      pushHistory();
+      delete board[k];
+      logs.unshift(`[Override] Deleted ${PLAYERS[clickedPiece.owner].name} ${clickedPiece.type} at (${q},${r})`);
+      syncStateBroadcast();
+      render();
+    }
+    return;
+  }
+
+  if (secretMode === "spawn") {
+    pushHistory();
+    const owner = Number(document.getElementById("spawnOwner").value);
+    const type = document.getElementById("spawnType").value;
+    board[k] = { owner, type };
+    logs.unshift(`[Override] Spawned ${PLAYERS[owner].name} ${type} at (${q},${r})`);
+    syncStateBroadcast();
+    render();
+    return;
+  }
+
+  if (secretMode === "move") {
+    if (selectedCell) {
+      if (selectedCell[0] !== q || selectedCell[1] !== r) {
+        executeMove(selectedCell[0], selectedCell[1], q, r, true);
+      } else {
+        selectedCell = null;
+        render();
+      }
+    } else if (clickedPiece) {
+      selectedCell = [q, r];
+      validMoves = [];
+      render();
+    }
+    return;
+  }
+
+  if (mySeat !== "ALL" && Number(mySeat) !== turn) return;
+
+  if (selectedCell) {
+    const isLegal = validMoves.some(([vq, vr]) => vq === q && vr === r);
+    if (isLegal) {
+      executeMove(selectedCell[0], selectedCell[1], q, r, false);
+      return;
+    }
+  }
+
+  if (clickedPiece && clickedPiece.owner === turn) {
+    selectedCell = [q, r];
+    validMoves = getLegalMovesForCell(q, r);
+  } else {
+    selectedCell = null;
+    validMoves = [];
+  }
+  render();
+}
+
+// --- 3D SCULPTED STAUNTON PIECE RENDERER ---
+function createSculptedPiece(cx, cy, piece) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "piece-group");
+  g.setAttribute("transform", `translate(${cx}, ${cy})`);
+  g.setAttribute("filter", "url(#pieceShadow)");
+
+  const fill = `url(#mat${piece.owner})`;
+  const stroke = PLAYERS[piece.owner].stroke;
+  const rim = PLAYERS[piece.owner].rim;
+
+  // Ground contact shadow ellipse
+  const shadow = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+  shadow.setAttribute("cx", "0");
+  shadow.setAttribute("cy", "11");
+  shadow.setAttribute("rx", "15");
+  shadow.setAttribute("ry", "7");
+  shadow.setAttribute("fill", "rgba(0,0,0,0.45)");
+  g.appendChild(shadow);
+
+  // Turned wooden pedestal base (3D cylinder + collar)
+  const baseBottom = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+  baseBottom.setAttribute("cx", "0");
+  baseBottom.setAttribute("cy", "10");
+  baseBottom.setAttribute("rx", "13.5");
+  baseBottom.setAttribute("ry", "6");
+  baseBottom.setAttribute("fill", fill);
+  baseBottom.setAttribute("stroke", stroke);
+  baseBottom.setAttribute("stroke-width", "1.3");
+  g.appendChild(baseBottom);
+
+  const baseTop = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+  baseTop.setAttribute("cx", "0");
+  baseTop.setAttribute("cy", "7.5");
+  baseTop.setAttribute("rx", "12");
+  baseTop.setAttribute("ry", "5");
+  baseTop.setAttribute("fill", fill);
+  baseTop.setAttribute("stroke", stroke);
+  baseTop.setAttribute("stroke-width", "1.1");
+  g.appendChild(baseTop);
+
+  // Sculpted silhouettes per chess piece
+  let bodyPath = "";
+  let extraMarkup = "";
+
+  if (piece.type === "P") {
+    bodyPath = "M -8,7 C -7,0 -4,-4 -3.5,-8 L 3.5,-8 C 4,-4 7,0 8,7 Z";
+    extraMarkup = `
+      <ellipse cx="0" cy="-8.5" rx="6" ry="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+      <circle cx="0" cy="-14.5" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      <circle cx="-1.8" cy="-16.2" r="1.6" fill="${rim}" opacity="0.55"/>
+    `;
+  } else if (piece.type === "R") {
+    bodyPath = "M -9.5,7 L -7,-13 L 7,-13 L 9.5,7 Z";
+    extraMarkup = `
+      <path d="M -9,-13 L -9,-20 L -5,-20 L -5,-17 L -2,-17 L -2,-20 L 2,-20 L 2,-17 L 5,-17 L 5,-20 L 9,-20 L 9,-13 Z"
+            fill="${fill}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"/>
+      <ellipse cx="0" cy="-13" rx="7.5" ry="2" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
+    `;
+  } else if (piece.type === "N") {
+    bodyPath = "M -9.5,7 C -9,-2 -6,-9 -3,-16 C -1,-20 4,-22 7,-19 C 9,-16 8,-11 10,-8 C 11,-6 8,-4 5,-5 C 3,-6 2,-3 4,1 C 6,4 8,6 9.5,7 Z";
+    extraMarkup = `
+      <path d="M -3,-16 L -5,-21 L -1,-18 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+      <circle cx="4.5" cy="-15.5" r="1.2" fill="${rim}"/>
+      <path d="M -5,-11 C -7,-7 -7,-2 -6,3" fill="none" stroke="${rim}" stroke-width="1.1" opacity="0.6"/>
+    `;
+  } else if (piece.type === "B") {
+    bodyPath = "M -9.5,7 C -8,-2 -5,-8 -4,-13 L 4,-13 C 5,-8 8,-2 9.5,7 Z";
+    extraMarkup = `
+      <ellipse cx="0" cy="-13.5" rx="6.5" ry="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+      <path d="M -5.5,-14 C -6,-20 -2,-25 0,-26 C 2,-25 6,-20 5.5,-14 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      <line x1="-1.5" y1="-22" x2="2.5" y2="-17" stroke="${stroke}" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="0" cy="-27.5" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+    `;
+  } else if (piece.type === "Q") {
+    bodyPath = "M -10,7 C -8.5,-3 -5.5,-11 -4.5,-17 L 4.5,-17 C 5.5,-11 8.5,-3 10,7 Z";
+    extraMarkup = `
+      <ellipse cx="0" cy="-17.5" rx="7.2" ry="2.3" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+      <path d="M -7,-18 L -9,-26 L -3.5,-21 L 0,-27.5 L 3.5,-21 L 9,-26 L 7,-18 Z"
+            fill="${fill}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"/>
+      <circle cx="-9" cy="-27" r="1.6" fill="${rim}" stroke="${stroke}" stroke-width="0.9"/>
+      <circle cx="0" cy="-28.8" r="1.9" fill="${rim}" stroke="${stroke}" stroke-width="0.9"/>
+      <circle cx="9" cy="-27" r="1.6" fill="${rim}" stroke="${stroke}" stroke-width="0.9"/>
+    `;
+  } else if (piece.type === "K") {
+    bodyPath = "M -10.5,7 C -9,-4 -6,-12 -5,-19 L 5,-19 C 6,-12 9,-4 10.5,7 Z";
+    extraMarkup = `
+      <ellipse cx="0" cy="-19.5" rx="7.8" ry="2.4" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>
+      <path d="M -6.5,-20 L -7.5,-26 L 7.5,-26 L 6.5,-20 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      <path d="M -1.6,-26 L -1.6,-34 L 1.6,-34 L 1.6,-26 M -4.5,-30.5 L 4.5,-30.5"
+            stroke="${stroke}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M -1.6,-26 L -1.6,-34 L 1.6,-34 L 1.6,-26 M -4.5,-30.5 L 4.5,-30.5"
+            stroke="${rim}" stroke-width="1.2" stroke-linecap="round"/>
+    `;
+  }
+
+  const body = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  body.setAttribute("d", bodyPath);
+  body.setAttribute("fill", fill);
+  body.setAttribute("stroke", stroke);
+  body.setAttribute("stroke-width", "1.4");
+  body.setAttribute("stroke-linejoin", "round");
+  g.appendChild(body);
+
+  // Specular wood highlight line along left edge
+  const highlight = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  highlight.setAttribute("d", "M -5,5 C -4,-1 -2.5,-6 -2,-11");
+  highlight.setAttribute("fill", "none");
+  highlight.setAttribute("stroke", rim);
+  highlight.setAttribute("stroke-width", "1.2");
+  highlight.setAttribute("stroke-linecap", "round");
+  highlight.setAttribute("opacity", "0.45");
+  g.appendChild(highlight);
+
+  if (extraMarkup) {
+    const extraG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    extraG.innerHTML = extraMarkup;
+    g.appendChild(extraG);
+  }
+
+  return g;
+}
+
+// --- BOARD RENDERING ---
+function hexToPixel(q, r) {
+  const x = HEX_SIZE * (Math.sqrt(3) * q + (Math.sqrt(3) / 2) * r);
+  const y = HEX_SIZE * ((3 / 2) * r);
+  return [x, y];
+}
+
+function hexPolygonPoints(cx, cy, size) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = (Math.PI / 180) * (60 * i - 30);
+    pts.push(`${cx + size * Math.cos(angle)},${cy + size * Math.sin(angle)}`);
+  }
+  return pts.join(" ");
+}
+
+function render() {
+  const frameLayer = document.getElementById("boardFrame");
+  const hexLayer = document.getElementById("hexLayer");
+  const pieceLayer = document.getElementById("pieceLayer");
+  frameLayer.innerHTML = "";
+  hexLayer.innerHTML = "";
+  pieceLayer.innerHTML = "";
+
+  // Carved wooden outer hexagonal bezel with 3D thickness slab
+  const slab = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+  slab.setAttribute("points", hexPolygonPoints(0, 14, 318));
+  slab.setAttribute("fill", "#1c0e06");
+  slab.setAttribute("stroke", "#0f0703");
+  slab.setAttribute("stroke-width", "3");
+  frameLayer.appendChild(slab);
+
+  const bezel = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+  bezel.setAttribute("points", hexPolygonPoints(0, 0, 318));
+  bezel.setAttribute("fill", "url(#woodOuter)");
+  bezel.setAttribute("stroke", "#8c5832");
+  bezel.setAttribute("stroke-width", "4");
+  frameLayer.appendChild(bezel);
+
+  const goldInlay = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+  goldInlay.setAttribute("points", hexPolygonPoints(0, 0, 302));
+  goldInlay.setAttribute("fill", "none");
+  goldInlay.setAttribute("stroke", "#d4af37");
+  goldInlay.setAttribute("stroke-width", "1.5");
+  goldInlay.setAttribute("opacity", "0.75");
+  frameLayer.appendChild(goldInlay);
+
+  const hexes = getAllHexes();
+  // Sort back-to-front by Y coordinate so 3D pieces overlap naturally
+  hexes.sort((a, b) => hexToPixel(a[0], a[1])[1] - hexToPixel(b[0], b[1])[1]);
+
+  for (const [q, r] of hexes) {
+    const [cx, cy] = hexToPixel(q, r);
+    const shade = (((q - r) % 3) + 3) % 3;
+    const shadeClass = shade === 0 ? "light" : shade === 1 ? "mid" : "dark";
+    const isSel = selectedCell && selectedCell[0] === q && selectedCell[1] === r;
+    const isVal = validMoves.some(([vq, vr]) => vq === q && vr === r);
+    const piece = board[key(q, r)];
+
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    poly.setAttribute("points", hexPolygonPoints(cx, cy, HEX_SIZE - 0.8));
+    let cls = `hex ${shadeClass}`;
+    if (isSel) cls += " selected";
+    else if (isVal) cls += piece ? " capture" : " valid";
+    poly.setAttribute("class", cls);
+    poly.addEventListener("click", () => onHexClick(q, r));
+    hexLayer.appendChild(poly);
+
+    // Subtle inlaid center dot for valid empty moves
+    if (isVal && !piece) {
+      const pip = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      pip.setAttribute("cx", cx);
+      pip.setAttribute("cy", cy);
+      pip.setAttribute("r", "6");
+      pip.setAttribute("fill", "#dcfce7");
+      pip.setAttribute("opacity", "0.85");
+      pip.setAttribute("pointer-events", "none");
+      hexLayer.appendChild(pip);
+    }
+
+    if (piece) {
+      const pNode = createSculptedPiece(cx, cy, piece);
+      pieceLayer.appendChild(pNode);
+    }
+  }
+
+  // Update Turn UI
+  const p = PLAYERS[turn];
+  document.getElementById("turnDot").style.background = p.dot;
+  const aliveKings = [0, 1, 2].filter(id => Object.values(board).some(pc => pc.owner === id && pc.type === "K"));
+  if (aliveKings.length === 1) {
+    document.getElementById("turnText").textContent = `${PLAYERS[aliveKings[0]].name} Wins!`;
+  } else {
+    document.getElementById("turnText").textContent = `${p.name}'s Turn`;
+  }
+
+  const logEl = document.getElementById("moveLog");
+  logEl.innerHTML = logs.map(l => `<div>${l}</div>`).join("");
+  updateShareUrlInput();
+}
+
+function togglePerspective() {
+  const stage = document.getElementById("tableStage");
+  const isFlat = stage.classList.toggle("flat-view");
+  document.getElementById("btnView").textContent = `3D Tilt: ${isFlat ? "OFF" : "ON"}`;
+}
+
+// --- SECRET PANEL (PRESS 3 THEN 7) ---
+window.addEventListener("keydown", (e) => {
+  const now = Date.now();
+  if (e.key === "7" && lastKey === "3" && now - lastKeyTime < 1500) {
+    const panel = document.getElementById("secretPanel");
+    toggleSecretPanel(!panel.classList.contains("open"));
+    lastKey = "";
+  } else {
+    lastKey = e.key;
+    lastKeyTime = now;
+  }
+});
+
+function toggleSecretPanel(show) {
+  document.getElementById("secretPanel").classList.toggle("open", show);
+}
+
+function secretUndo() {
+  if (history.length === 0) return;
+  const prev = history.pop();
+  board = prev.board;
+  turn = prev.turn;
+  logs = prev.logs;
+  selectedCell = null;
+  validMoves = [];
+  syncStateBroadcast();
+  render();
+}
+
+function toggleAutoPilot() {
+  autoPilot = !autoPilot;
+  const btn = document.getElementById("btnAutoPilot");
+  btn.textContent = `🤖 Auto-Pilot: ${autoPilot ? "ON" : "OFF"}`;
+  btn.classList.toggle("active", autoPilot);
+  if (autoPilot) checkAutoPilot();
+}
+
+function toggleMode(mode) {
+  secretMode = secretMode === mode ? null : mode;
+  document.getElementById("btnFreeMove").classList.toggle("active", secretMode === "move");
+  document.getElementById("btnDeleteMode").classList.toggle("active", secretMode === "delete");
+  document.getElementById("btnSpawnMode").classList.toggle("active", secretMode === "spawn");
+  selectedCell = null;
+  validMoves = [];
+  render();
+}
+
+function toggleCursorBroadcast() {
+  broadcastCursor = !broadcastCursor;
+  const btn = document.getElementById("btnBroadcastCursor");
+  btn.textContent = `🖱 Show My Mouse on Other Screens: ${broadcastCursor ? "ON" : "OFF"}`;
+  btn.classList.toggle("active", broadcastCursor);
+  if (!broadcastCursor && channel) {
+    channel.postMessage({ type: "cursor_hide", sender: clientId });
+  }
+}
+
+// --- MULTIPLAYER LINKS, BROADCASTCHANNEL & CURSOR SYNC ---
+const clientId = Math.random().toString(36).slice(2, 8);
+
+window.addEventListener("mousemove", (e) => {
+  if (!broadcastCursor || !channel) return;
+  const rect = document.getElementById("board").getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const nx = (e.clientX - rect.left) / rect.width;
+  const ny = (e.clientY - rect.top) / rect.height;
+  const label = mySeat === "ALL" ? "Host" : PLAYERS[Number(mySeat)].name;
+  const color = mySeat === "ALL" ? "#9333ea" : PLAYERS[Number(mySeat)].dot;
+  channel.postMessage({ type: "cursor", sender: clientId, nx, ny, label, color });
+});
+
+function renderRemoteCursor(data) {
+  let el = document.getElementById("cursor-" + data.sender);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "cursor-" + data.sender;
+    el.className = "remote-cursor";
+    el.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16"><polygon points="0,0 14,6 8,8 6,14" fill="${data.color}" stroke="#000" stroke-width="1"/></svg><span class="cursor-tag" style="background:${data.color}; color:#0f172a;">${data.label}</span>`;
+    document.body.appendChild(el);
+  }
+  const rect = document.getElementById("board").getBoundingClientRect();
+  el.style.left = (rect.left + data.nx * rect.width) + "px";
+  el.style.top = (rect.top + data.ny * rect.height) + "px";
+}
+
+function connectRoom(id) {
+  roomId = id;
+  document.getElementById("roomBadge").textContent = "Room: " + roomId;
+  if (channel) channel.close();
+  channel = new BroadcastChannel("trichess_" + roomId);
+  channel.onmessage = (ev) => {
+    const msg = ev.data;
+    if (msg.sender === clientId) return;
+    if (msg.type === "state") {
+      board = msg.board;
+      turn = msg.turn;
+      logs = msg.logs;
+      selectedCell = null;
+      validMoves = [];
+      render();
+      checkAutoPilot();
+    } else if (msg.type === "cursor") {
+      renderRemoteCursor(msg);
+    } else if (msg.type === "cursor_hide") {
+      const el = document.getElementById("cursor-" + msg.sender);
+      if (el) el.remove();
+    }
+  };
+}
+
+function syncStateBroadcast() {
+  if (channel) {
+    channel.postMessage({ type: "state", sender: clientId, board, turn, logs });
+  }
+}
+
+function encodeState() {
+  const payload = JSON.stringify({ b: board, t: turn, l: logs.slice(0, 15) });
+  return btoa(encodeURIComponent(payload));
+}
+
+function decodeState(str) {
+  try {
+    const obj = JSON.parse(decodeURIComponent(atob(str)));
+    if (obj && obj.b) {
+      board = obj.b;
+      turn = obj.t || 0;
+      logs = obj.l || ["Loaded shared state."];
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+function updateShareUrlInput() {
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", roomId);
+  if (mySeat !== "ALL") url.searchParams.set("seat", mySeat);
+  else url.searchParams.delete("seat");
+  url.hash = "";
+  document.getElementById("shareUrl").value = url.toString();
+}
+
+function newRoom() {
+  const id = Math.random().toString(36).substring(2, 8).toUpperCase();
+  connectRoom(id);
+  updateShareUrlInput();
+  window.history.replaceState({}, "", document.getElementById("shareUrl").value);
+}
+
+function copyInviteLink() {
+  updateShareUrlInput();
+  navigator.clipboard.writeText(document.getElementById("shareUrl").value);
+  alert("Room invite link copied! Open it in other tabs or share with friends.");
+}
+
+function copyStateSyncLink() {
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", roomId);
+  url.hash = "state=" + encodeState();
+  navigator.clipboard.writeText(url.toString());
+  alert("Live State Link copied! Anyone opening this link loads the exact current board.");
+}
+
+function resetGame() {
+  initBoard();
+  syncStateBroadcast();
+  render();
+}
+
+document.getElementById("seatSelect").addEventListener("change", (e) => {
+  mySeat = e.target.value;
+  updateShareUrlInput();
+});
+
+(function boot() {
+  const params = new URLSearchParams(window.location.search);
+  const r = params.get("room") || "LOCAL1";
+  const s = params.get("seat");
+  if (s === "0" || s === "1" || s === "2") {
+    mySeat = s;
+    document.getElementById("seatSelect").value = s;
+  }
+  initBoard();
+  if (window.location.hash.startsWith("#state=")) {
+    decodeState(window.location.hash.slice(7));
+  }
+  connectRoom(r);
+  render();
+})();
+</script>
+</body>
+</html>
